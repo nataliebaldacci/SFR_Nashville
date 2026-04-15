@@ -1,0 +1,8 @@
+# Large source data — not appropriate for GitHub
+Landlord_Registrations.geojson
+Landlord_Registrations_map.html
+*.parquet
+*.csv.gz
+
+# macOS
+.DS_Store
