@@ -5,62 +5,147 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Davidson Developer Parcels — Every Parcel Ever Owned by an Institutional Builder</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <style>
   html, body, #map { height: 100%; margin: 0; padding: 0; font-family: Garamond, Georgia, serif; }
   #title { position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-            background: rgba(255,255,255,0.92); padding: 10px 18px; z-index: 1000;
+            background: rgba(255,255,255,0.95); padding: 10px 18px; z-index: 1000;
             border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); text-align: center; max-width: 92%; }
   #title h2 { margin: 0; font-size: 16px; font-weight: bold; }
   #title p { margin: 4px 0 0 0; font-size: 12px; color: #444; }
-  .legend { background: rgba(255,255,255,0.95); padding: 8px 12px; line-height: 1.4;
+  .legend { background: rgba(255,255,255,0.96); padding: 8px 12px; line-height: 1.4;
              font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); border-radius: 4px;
-             max-height: 70vh; overflow-y: auto; }
+             max-height: 75vh; overflow-y: auto; }
   .legend .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px;
                      border-radius: 50%; vertical-align: middle; }
   .legend h4 { margin: 4px 0 4px 0; font-size: 13px; }
-  .leaflet-popup-content { font-family: Garamond, Georgia, serif; font-size: 13px; max-width: 380px; }
+  .leaflet-popup-content { font-family: Garamond, Georgia, serif; font-size: 12px; max-width: 440px; line-height: 1.4; }
+  .leaflet-popup-content h4 { margin: 0 0 4px 0; font-size: 13px; }
+  .leaflet-popup-content .links { margin-top: 6px; }
+  .leaflet-popup-content .links a { display: inline-block; margin-right: 6px; margin-bottom: 4px; padding: 2px 6px;
+                                      background: #f0f0f0; border-radius: 3px; text-decoration: none; color: #0066cc;
+                                      font-size: 11px; }
+  .leaflet-popup-content .links a:hover { background: #e0e0e0; }
+  .leaflet-popup-content .chain { font-size: 11px; color: #444; margin-top: 6px; max-height: 120px; overflow-y: auto; }
 </style>
 </head>
 <body>
 <div id="title">
   <h2>Davidson Developer Parcels — Every Parcel Ever Owned by an Institutional Builder</h2>
-  <p>33,273 unique Davidson parcels. Each point colored by the most recent institutional builder. Click any point for the full chain of building permits and ownership across the years.</p>
+  <p>33,273 unique Davidson County parcels. Each dot is one parcel, colored by the most recent institutional builder.
+     Davidson County boundary outlined in dark blue. Click any dot to open the full Nashville lookup toolkit:
+     Parcel Viewer, Property Card, Aerial View, ePermit, Permit Docs, Land Records, Street View, and the chain-of-permits history.</p>
 </div>
 <div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 const PALETTE = {"NVR (incl. Ryan, Fox Ridge)": "#1f77b4", "Beazer Homes (incl. Zaring)": "#ff7f0e", "PulteGroup (incl. Centex, Del Webb, John Wieland)": "#2ca02c", "D.R. Horton (incl. Regent)": "#d62728", "Ole South Properties": "#9467bd", "Meritage Homes (incl. Phillips, Citation, Hancock)": "#e377c2", "Frank Batson Homes": "#17becf", "Butler, Jerry Builders": "#bcbd22", "Yazdian Construction": "#8c8c8c", "CastleRock (Daiwa House) \u2014 Jones Co": "#393b79", "Legacy South Builders": "#5254a3", "Drees Homes": "#e6550d", "American Homes 4 Rent (AMH BTR)": "#fd8d3c", "Celebration Homes": "#31a354", "Clayton Homes (Berkshire) \u2014 Goodall": "#756bb1", "M/I Homes": "#636363", "Lennar (incl. CalAtlantic, Standard Pacific, WCI, U.S. Home)": "#969696", "Century Communities (incl. UCP, Wade Jurney)": "#cedb9c", "Radnor Homes": "#bcbddc"};
-const map = L.map('map').setView([36.166, -86.784], 11);
+const PATRIOT_KEY = "5D050659143EB96630FB38B91DE12E40&SECRETKEY=A92169630C9BC3C00A1C0F9F140E6DAEC21C8E62DCFF9FC443FB1BE70DDF6AA4268527B9DDE2ECC2C7EE9BB5BF728C06F0DF4019BBECDEBD2A6DD0BBE28A419D8F929E1F3E8DF478E56619995BEFCA8E369276689D791197DC1284F14B3252DBFB2A19A2E451EEA832D6D96488DDC673EBA4B37BD741223B656A793D93209C0F";
+
+const map = L.map('map').setView([36.166, -86.784], 10);
+
+// Street base (default), aerial as a toggle
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
+});
+const positron = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; OpenStreetMap, &copy; CARTO', maxZoom: 19
+});
 const aerial = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
   attribution: 'Esri World Imagery', maxZoom: 19
 });
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; OpenStreetMap', maxZoom: 19
-});
-aerial.addTo(map);
+positron.addTo(map); // CARTO Positron as default street base (clean)
 
-const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 60 });
+// Davidson County boundary overlay
+fetch("Davidson_County_Boundary.geojson").then(r => r.json()).then(geo => {
+  // Filter to OBJECTID=4 (the real county polygon, 10,606 points)
+  const real = {
+    type: "FeatureCollection",
+    features: geo.features.filter(f => f.properties.OBJECTID === 4)
+  };
+  L.geoJSON(real, {
+    style: { color: "#1a3a5c", weight: 2.5, fillOpacity: 0.04, fillColor: "#1a3a5c" }
+  }).addTo(map);
+});
+
+// Parcel dots (no clustering)
+const layerGroup = L.layerGroup().addTo(map);
+
 fetch("Developer_Parcels_Ever_Owned.geojson").then(r => r.json()).then(geo => {
   geo.features.forEach(f => {
     if (!f.geometry || !f.geometry.coordinates) return;
     const [lon, lat] = f.geometry.coordinates;
     const p = f.properties || {};
     const c = PALETTE[p.latest_builder] || "#888888";
-    const m = L.circleMarker([lat, lon], { radius: 4, color: c, weight: 1, fillColor: c, fillOpacity: 0.85 });
-    let popup = '<strong>' + p.latest_builder + '</strong><br>';
-    if (p.addr) popup += p.addr + '<br>';
-    popup += 'APN: ' + p.apn + '<br>';
-    popup += 'Building history (' + p.n_permits + ' permits, ' + p.earliest_year + '–' + p.latest_year + '):<br><em>' + p.chain + '</em>';
-    m.bindPopup(popup);
-    cluster.addLayer(m);
+    const apn = String(p.apn || "").replace(/[^0-9A-Za-z]/g, "");
+    const addr = p.addr || "";
+
+    // Build URL toolkit
+    const parcelViewer = "https://maps.nashville.gov/ParcelViewer/?parcelID=" + apn;
+    const parcelPrint = "https://maps.nashville.gov/ParcelViewer/PrintRecord.html?pin=" + apn;
+    const aerialView = "https://portal.patriotproperties.com/?APIKEY=" + PATRIOT_KEY + "&LAT=" + lat + "&LONG=" + lon;
+    const streetView = "https://www.google.com/maps?q&layer=c&cbll=" + lat + "," + lon;
+    const googleMaps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addr);
+    const epermitByAPN = "https://epermits.nashville.gov/#/search?searchCode=APN&page=1&searchText=" + apn + "&searchType=permit";
+    const permitDocs = "https://documents.nashville.gov/Request/Form/PermitCodes?parcelnumber=" + apn;
+    const permitHistAPI = "https://maps.nashville.gov/ParcelService/Search.asmx/GetPermitHistory?apn=" + apn;
+    const ownerHistAPI = "https://maps.nashville.gov/ParcelService/Search.asmx/GetOwnerHistory?onlyactive=false&pin=" + apn;
+    const propHistAPI = "https://maps.nashville.gov/ParcelService/Search.asmx/GetPropertyHistory?onlyactive=false&pin=" + apn;
+    const zoningHistAPI = "https://maps.nashville.gov/ParcelService/Search.asmx/GetZoningHistory?onlyactive=false&pin=" + apn;
+    const assessmentHistAPI = "https://maps.nashville.gov/ParcelService/Search.asmx/GetAssessmentHistory?onlyactive=false&pin=" + apn;
+    const comper = "https://davidson-tn-citizen.comper.info/template.aspx?propertyID=" + apn;
+    const landRecords = "https://davidsonportal.com/landrecords/";
+
+    let popup = '<h4>' + (p.latest_builder || 'Unknown builder') + '</h4>';
+    if (addr) popup += '<div><strong>' + addr + '</strong></div>';
+    popup += '<div>APN: <code>' + apn + '</code></div>';
+    if (p.earliest_year && p.latest_year) {
+      popup += '<div>Permit history: ' + p.earliest_year + '–' + p.latest_year + ' (' + p.n_permits + ' permits)</div>';
+    }
+
+    popup += '<div class="links">';
+    popup += '<a href="' + parcelViewer + '" target="_blank">Parcel Viewer</a>';
+    popup += '<a href="' + parcelPrint + '" target="_blank">Print Record</a>';
+    popup += '<a href="' + aerialView + '" target="_blank">Aerial</a>';
+    popup += '<a href="' + streetView + '" target="_blank">Street View</a>';
+    popup += '<a href="' + comper + '" target="_blank">Comper</a>';
+    if (addr) popup += '<a href="' + googleMaps + '" target="_blank">Google Maps</a>';
+    popup += '</div>';
+
+    popup += '<div class="links" style="margin-top:4px"><strong>Permits:</strong><br>';
+    popup += '<a href="' + epermitByAPN + '" target="_blank">ePermit by APN</a>';
+    popup += '<a href="' + permitDocs + '" target="_blank">Permit Docs</a>';
+    popup += '<a href="' + permitHistAPI + '" target="_blank">Permit History API</a>';
+    popup += '</div>';
+
+    popup += '<div class="links" style="margin-top:4px"><strong>Ownership & history:</strong><br>';
+    popup += '<a href="' + ownerHistAPI + '" target="_blank">Owner History API</a>';
+    popup += '<a href="' + propHistAPI + '" target="_blank">Property History API</a>';
+    popup += '<a href="' + zoningHistAPI + '" target="_blank">Zoning History API</a>';
+    popup += '<a href="' + assessmentHistAPI + '" target="_blank">Assessment History API</a>';
+    popup += '<a href="' + landRecords + '" target="_blank">Land Records Portal</a>';
+    popup += '</div>';
+
+    if (p.chain) {
+      popup += '<div class="chain"><strong>Chain of permits:</strong><br>' + p.chain + '</div>';
+    }
+
+    const m = L.circleMarker([lat, lon], {
+      radius: 3,
+      color: c,
+      weight: 0.8,
+      fillColor: c,
+      fillOpacity: 0.75
+    });
+    m.bindPopup(popup, { maxWidth: 440 });
+    layerGroup.addLayer(m);
   });
-  cluster.addTo(map);
 });
 
-L.control.layers({ "Aerial (Esri)": aerial, "OpenStreetMap": osm }, null, { collapsed: false, position: 'topright' }).addTo(map);
+L.control.layers(
+  { "Street (CARTO Positron)": positron, "OpenStreetMap": osm, "Aerial (Esri)": aerial },
+  null,
+  { collapsed: false, position: 'topright' }
+).addTo(map);
 
 const legend = L.control({ position: 'bottomleft' });
 legend.onAdd = function() {
