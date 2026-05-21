@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Davidson County Institutional Parcels — Developers and Owners</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+<style>
+  html, body, #map { height: 100%; margin: 0; padding: 0; font-family: Garamond, Georgia, serif; }
+  #title { position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(255,255,255,0.92); padding: 10px 18px; z-index: 1000;
+            border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); text-align: center; }
+  #title h2 { margin: 0; font-size: 16px; font-weight: bold; }
+  #title p { margin: 4px 0 0 0; font-size: 12px; color: #444; }
+  .legend { background: rgba(255,255,255,0.95); padding: 8px 12px; line-height: 1.4;
+             font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); border-radius: 4px;
+             max-height: 70vh; overflow-y: auto; }
+  .legend .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px;
+                     border-radius: 50%; vertical-align: middle; }
+  .legend h4 { margin: 4px 0 4px 0; font-size: 13px; }
+  .leaflet-popup-content { font-family: Garamond, Georgia, serif; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="title">
+  <h2>Davidson County Institutional Parcels — Developers and Owners</h2>
+  <p>36,351 institutional builder permits (1969–2025) + 22,120 institutional owner parcels (current).
+     Toggle layers in the legend at right. Click any point for parcel details.</p>
+</div>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const PALETTE = {"NVR / Ryan Homes": "#1f77b4", "Beazer Homes": "#ff7f0e", "Pulte Group": "#2ca02c", "D.R. Horton": "#d62728", "Ole South Properties": "#9467bd", "American Homes 4 Rent": "#8c564b", "AMH Development": "#8c564b", "Meritage Homes": "#e377c2", "Lennar": "#7f7f7f", "Progress Residential": "#ff1493", "Invitation Homes": "#00ced1", "Amherst Residential": "#ff6347", "Main Street Renewal": "#ff6347", "FirstKey Homes": "#daa520", "My Community Homes": "#4682b4", "VineBrook Homes": "#dc143c", "Tricon Residential": "#9370db", "Home Partners of America": "#20b2aa"};
+function colorFor(label) { return PALETTE[label] || "#888888"; }
+
+const map = L.map('map').setView([36.166, -86.784], 11);
+
+const aerial = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Esri World Imagery', maxZoom: 19
+});
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap', maxZoom: 19
+});
+aerial.addTo(map);
+
+const buildersCluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50,
+  iconCreateFunction: c => L.divIcon({
+    html: '<div style="background:rgba(31,119,180,0.85);color:white;border-radius:50%;width:34px;height:34px;line-height:34px;text-align:center;border:2px solid #fff;font-weight:bold;font-size:11px">'+c.getChildCount()+'</div>',
+    className: 'cluster-builder', iconSize: [34, 34]
+  })
+});
+const ownersCluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50,
+  iconCreateFunction: c => L.divIcon({
+    html: '<div style="background:rgba(255,20,147,0.85);color:white;border-radius:50%;width:34px;height:34px;line-height:34px;text-align:center;border:2px solid #fff;font-weight:bold;font-size:11px">'+c.getChildCount()+'</div>',
+    className: 'cluster-owner', iconSize: [34, 34]
+  })
+});
+
+const GEOJSON_URL = "Institutional_Parcels_All.geojson";
+fetch(GEOJSON_URL).then(r => r.json()).then(geo => {
+  geo.features.forEach(f => {
+    if (!f.geometry || !f.geometry.coordinates) return;
+    const [lon, lat] = f.geometry.coordinates;
+    const p = f.properties || {};
+    const c = colorFor(p.label);
+    const m = L.circleMarker([lat, lon], { radius: 4, color: c, weight: 1, fillColor: c, fillOpacity: 0.85 });
+    let popup = '<strong>' + (p.label || 'Unknown') + '</strong><br>';
+    if (p.k === 'builder') {
+      popup += '<em>Builder permit</em><br>';
+      if (p.addr) popup += p.addr + '<br>';
+      if (p.year) popup += 'Year permitted: ' + p.year + '<br>';
+      if (p.val) popup += 'Permit value: $' + parseFloat(p.val).toLocaleString() + '<br>';
+      if (p.apn) popup += 'APN: ' + p.apn;
+    } else {
+      popup += '<em>Current owner: ' + (p.category || '') + '</em><br>';
+      if (p.addr) popup += p.addr + '<br>';
+      if (p.yr) popup += 'Year built: ' + p.yr + '<br>';
+      if (p.appr) popup += 'Appraised 2025: $' + parseFloat(p.appr).toLocaleString() + '<br>';
+      if (p.apn) popup += 'APN: ' + p.apn;
+    }
+    m.bindPopup(popup);
+    if (p.k === 'builder') buildersCluster.addLayer(m); else ownersCluster.addLayer(m);
+  });
+  buildersCluster.addTo(map);
+  ownersCluster.addTo(map);
+});
+
+L.control.layers(
+  { "Aerial (Esri)": aerial, "OpenStreetMap": osm },
+  { "Institutional builders (1969–2025)": buildersCluster, "Institutional owners (current)": ownersCluster },
+  { collapsed: false, position: 'topright' }
+).addTo(map);
+
+const legend = L.control({ position: 'bottomleft' });
+legend.onAdd = function() {
+  const div = L.DomUtil.create('div', 'legend');
+  div.innerHTML = '<h4>Builders / Developers</h4>' +
+    '<div><span class="swatch" style="background:#1f77b4"></span>NVR / Ryan Homes</div>' +
+    '<div><span class="swatch" style="background:#ff7f0e"></span>Beazer Homes</div>' +
+    '<div><span class="swatch" style="background:#2ca02c"></span>Pulte Group</div>' +
+    '<div><span class="swatch" style="background:#d62728"></span>D.R. Horton</div>' +
+    '<div><span class="swatch" style="background:#9467bd"></span>Ole South</div>' +
+    '<div><span class="swatch" style="background:#8c564b"></span>AMH Development</div>' +
+    '<h4 style="margin-top:8px">Current Owners</h4>' +
+    '<div><span class="swatch" style="background:#ff1493"></span>Progress Residential (Pretium)</div>' +
+    '<div><span class="swatch" style="background:#00ced1"></span>Invitation Homes (Blackstone)</div>' +
+    '<div><span class="swatch" style="background:#ff6347"></span>Amherst / Main Street Renewal</div>' +
+    '<div><span class="swatch" style="background:#daa520"></span>FirstKey Homes (Cerberus)</div>' +
+    '<div><span class="swatch" style="background:#4682b4"></span>My Community Homes (KKR)</div>' +
+    '<div><span class="swatch" style="background:#dc143c"></span>VineBrook</div>' +
+    '<div><span class="swatch" style="background:#9370db"></span>Tricon (Blackstone)</div>' +
+    '<div><span class="swatch" style="background:#888"></span>Other institutional</div>';
+  return div;
+};
+legend.addTo(map);
+</script>
+</body>
+</html>
