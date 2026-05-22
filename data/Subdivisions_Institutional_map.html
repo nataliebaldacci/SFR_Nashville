@@ -8,15 +8,17 @@
 <style>
   html, body, #map { height: 100%; margin: 0; padding: 0; font-family: Garamond, Georgia, serif; }
   #title { position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-            background: rgba(255,255,255,0.95); padding: 10px 18px; z-index: 1000;
-            border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); text-align: center; max-width: 92%; }
+           background: rgba(255,255,255,0.95); padding: 10px 18px; z-index: 1000;
+           border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); text-align: center; max-width: 92%; }
   #title h2 { margin: 0; font-size: 16px; font-weight: bold; }
   #title p { margin: 4px 0 0 0; font-size: 12px; color: #444; }
+  #status { position: absolute; bottom: 10px; right: 10px; background: rgba(255,255,255,0.95);
+            padding: 4px 8px; z-index: 1000; border-radius: 4px; font-size: 11px; font-weight: bold; }
   .legend { background: rgba(255,255,255,0.96); padding: 8px 12px; line-height: 1.4;
-             font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); border-radius: 4px;
-             max-height: 70vh; overflow-y: auto; }
+            font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); border-radius: 4px;
+            max-height: 75vh; overflow-y: auto; }
   .legend .swatch { display: inline-block; width: 14px; height: 14px; margin-right: 6px;
-                     vertical-align: middle; opacity: 0.85; }
+                    vertical-align: middle; opacity: 0.85; border: 1px solid #444; }
   .legend h4 { margin: 4px 0 4px 0; font-size: 13px; }
   .leaflet-popup-content { font-family: Garamond, Georgia, serif; font-size: 12px; max-width: 380px; line-height: 1.4; }
 </style>
@@ -24,17 +26,34 @@
 <body>
 <div id="title">
   <h2>Davidson Subdivisions × Institutional Ownership</h2>
-  <p>2,307 Davidson subdivision polygons containing at least one institutional parcel.
-  Colored by the top institutional brand currently owning lots inside. Click any subdivision for the developer-of-record (from plats),
-  year platted, number of lots, institutional parcels inside, and brand list.</p>
+  <p>2,307 Davidson subdivision polygons containing at least one institutionally-owned parcel.
+     Colored by the top institutional brand currently owning lots inside.
+     Click any subdivision for the developer-of-record (from plats), recorded date, lot count, current institutional concentration, and plat URL.</p>
 </div>
+<div id="status">Loading subdivisions…</div>
 <div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const PALETTE = {"Progress Residential": "#ff1493", "American Homes 4 Rent": "#8c564b", "Amherst Residential": "#ff6347", "Invitation Homes": "#9370db", "Tricon Residential": "#00ced1", "FirstKey Homes": "#daa520", "My Community Homes (KKR)": "#4682b4", "VineBrook Homes": "#dc143c", "Home Partners of America": "#20b2aa", "Front Yard Residential": "#daa520"};
+const PALETTE = {
+  "Progress Residential": "#ff1493",
+  "American Homes 4 Rent": "#8c564b",
+  "Amherst Residential": "#ff6347",
+  "Invitation Homes": "#9370db",
+  "Tricon Residential": "#00ced1",
+  "FirstKey Homes (Cerberus)": "#daa520",
+  "My Community Homes (KKR)": "#4682b4",
+  "VineBrook Homes": "#dc143c",
+  "Home Partners of America": "#20b2aa",
+  "Rithm Capital": "#a52a2a",
+  "Offerpad": "#2e8b57",
+  "Opendoor": "#4169e1",
+  "ResiCap": "#ff8c00",
+  "ResiShares": "#9932cc"
+};
 function colorFor(b) { return PALETTE[b] || "#888888"; }
 
 const map = L.map('map').setView([36.166, -86.784], 10);
+
 const positron = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
   attribution: '&copy; OpenStreetMap, &copy; CARTO', maxZoom: 19
 });
@@ -46,47 +65,61 @@ const aerial = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services
 });
 positron.addTo(map);
 
-// Davidson county boundary overlay
 fetch("Davidson_County_Boundary.geojson").then(r => r.json()).then(geo => {
   const real = {type:"FeatureCollection", features: geo.features.filter(f => f.properties.OBJECTID === 4)};
   L.geoJSON(real, { style: { color: "#1a3a5c", weight: 2.0, fillOpacity: 0, dashArray: "4,4" } }).addTo(map);
 });
 
-fetch("Subdivisions_Institutional_map.geojson").then(r => r.json()).then(geo => {
-  L.geoJSON(geo, {
-    style: f => {
-      const c = colorFor(f.properties.inst_top_brand);
-      return { color: c, weight: 0.6, fillColor: c, fillOpacity: 0.55 };
-    },
-    onEachFeature: (f, layer) => {
-      const p = f.properties;
-      let popup = '<strong>' + p.NAME + '</strong><br>';
-      if (p.RECORDEDDATE) popup += 'Recorded: ' + new Date(p.RECORDEDDATE).toLocaleDateString() + '<br>';
-      if (p.LOTS) popup += '<strong>' + p.LOTS + ' lots</strong> in the subdivision<br>';
-      if (p.primary_developer) popup += '<em>Platted by:</em> ' + p.primary_developer + '<br>';
-      popup += '<em>Now owned (institutional):</em> ' + (p.n_inst_parcels || 0) + ' parcels<br>';
-      if (p.inst_top_brand) popup += '<em>Top current institutional owner:</em> ' + p.inst_top_brand + ' (' + p.inst_top_brand_n + ')<br>';
-      if (p.inst_brands_present) popup += '<em>All brands present:</em> ' + p.inst_brands_present + '<br>';
-      if (p.INSTRUMENT) {
-        const inst = String(p.INSTRUMENT).replace(/[^0-9]/g, '');
-        if (inst.length >= 14) popup += '<a href="https://www.davidsonportal.com/gis/file.php?file=' + inst + '" target="_blank">Open plat</a>';
+const statusEl = document.getElementById('status');
+fetch("Subdivisions_Institutional_map.geojson")
+  .then(r => { statusEl.textContent = "Parsing 5.6 MB geojson..."; return r.json(); })
+  .then(geo => {
+    statusEl.textContent = "Rendering " + geo.features.length + " polygons...";
+    const layer = L.geoJSON(geo, {
+      style: f => {
+        const c = colorFor(f.properties.inst_top_brand);
+        return { color: c, weight: 1.5, fillColor: c, fillOpacity: 0.65, opacity: 1.0 };
+      },
+      onEachFeature: (f, lyr) => {
+        const p = f.properties;
+        let popup = '<strong>' + p.NAME + '</strong><br>';
+        if (p.RECORDEDDATE) { try { popup += 'Recorded: ' + new Date(p.RECORDEDDATE).toLocaleDateString() + '<br>'; } catch(e){} }
+        if (p.LOTS) popup += '<strong>' + p.LOTS + ' lots</strong> in subdivision<br>';
+        if (p.primary_developer) popup += '<em>Platted by:</em> ' + p.primary_developer + '<br>';
+        popup += '<em>Institutional parcels inside:</em> ' + (p.n_inst_parcels || 0) + '<br>';
+        if (p.inst_top_brand) popup += '<em>Top current brand:</em> ' + p.inst_top_brand + ' (' + p.inst_top_brand_n + ' parcels)<br>';
+        if (p.inst_brands_present) popup += '<em>All brands present:</em> ' + p.inst_brands_present + '<br>';
+        if (p.INSTRUMENT) {
+          const inst = String(p.INSTRUMENT).replace(/[^0-9]/g, '');
+          if (inst.length >= 14) popup += '<a href="https://www.davidsonportal.com/gis/file.php?file=' + inst + '" target="_blank">Open plat document</a>';
+        }
+        lyr.bindPopup(popup, { maxWidth: 380 });
       }
-      layer.bindPopup(popup, { maxWidth: 380 });
-    }
-  }).addTo(map);
-});
+    });
+    layer.addTo(map);
+    try {
+      const b = layer.getBounds();
+      if (b.isValid()) map.fitBounds(b, { padding: [40, 40] });
+    } catch(e) { console.error('fitBounds:', e); }
+    statusEl.textContent = geo.features.length + " subdivisions";
+    console.log("Rendered", geo.features.length, "subdivision polygons");
+  })
+  .catch(err => {
+    statusEl.textContent = "Load failed: " + err;
+    console.error(err);
+  });
 
-L.control.layers({ "Street (CARTO)": positron, "OSM": osm, "Aerial (Esri)": aerial }, null, { collapsed: false, position: "topright" }).addTo(map);
+L.control.layers({ "Street (CARTO)": positron, "OpenStreetMap": osm, "Aerial (Esri)": aerial },
+                 null, { collapsed: false, position: "topright" }).addTo(map);
 
 const legend = L.control({ position: 'bottomleft' });
 legend.onAdd = function() {
-  const div = L.DomUtil.create('div','legend');
+  const div = L.DomUtil.create('div', 'legend');
   let html = '<h4>Top current institutional brand</h4>';
-  const order = ["Progress Residential", "American Homes 4 Rent", "Amherst Residential", "Invitation Homes", "Tricon Residential", "FirstKey Homes", "My Community Homes (KKR)", "VineBrook Homes", "Home Partners of America", "Front Yard Residential"];
-  order.forEach(b => {
+  Object.keys(PALETTE).forEach(b => {
     html += '<div><span class="swatch" style="background:' + PALETTE[b] + '"></span>' + b + '</div>';
   });
-  html += '<div><span class="swatch" style="background:#888"></span>Other / unmapped</div>';
+  html += '<div><span class="swatch" style="background:#888"></span>Other / local / unmapped</div>';
   div.innerHTML = html;
   return div;
 };
