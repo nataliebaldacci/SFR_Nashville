@@ -35,9 +35,9 @@
 <div id="map"></div>
 <div class="title-card">
   <h1>Progress Residential / Pretium Sequential Borrower Vehicles, Davidson County</h1>
-  <p>676 currently-held parcels across 23 numbered borrower entities. Each color represents a distinct securitization vehicle.</p>
+  <p>676 currently-held parcels across 23 sequential numbered borrower entities. Color ramp: oldest vintage (Borrower 1, dark purple) → newest (Borrower 25, bright yellow).</p>
 </div>
-<div id="legend" class="legend"><h3>Borrower Entity</h3></div>
+<div id="legend" class="legend"><h3>Borrower Entity (oldest → newest)</h3></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -57,11 +57,31 @@ L.control.layers({"CARTO Positron":positron,"OpenStreetMap":osm,"Aerial (Esri)":
 })();
 
 const palette = {
-  1:"#1f77b4", 2:"#ff7f0e", 3:"#2ca02c", 4:"#d62728", 5:"#9467bd",
-  6:"#8c564b", 7:"#e377c2", 9:"#bcbd22", 10:"#17becf", 11:"#aec7e8",
-  12:"#ffbb78", 13:"#98df8a", 14:"#ff9896", 15:"#c5b0d5", 16:"#c49c94",
-  17:"#f7b6d2", 18:"#7f7f7f", 19:"#dbdb8d", 20:"#9edae5", 21:"#5b8c00",
-  23:"#6b4226", 24:"#1a3a5c", 25:"#daa520"
+  1:"#440154",
+  2:"#471063",
+  3:"#481f70",
+  4:"#472d7b",
+  5:"#443983",
+  6:"#404688",
+  7:"#3b528b",
+  8:"#365d8d",
+  9:"#31688e",
+  10:"#2c728e",
+  11:"#287c8e",
+  12:"#24868e",
+  13:"#21918c",
+  14:"#1f9a8a",
+  15:"#20a486",
+  16:"#28ae80",
+  17:"#35b779",
+  18:"#48c16e",
+  19:"#5ec962",
+  20:"#75d054",
+  21:"#90d743",
+  22:"#addc30",
+  23:"#c8e020",
+  24:"#e5e419",
+  25:"#fde725"
 };
 
 (async ()=>{ const gj = BORROWER_GEOJSON;
@@ -96,7 +116,7 @@ const palette = {
     }).addTo(map);
 
     // Legend sorted by parcel count desc
-    const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+    const sorted = Object.entries(counts).sort((a,b)=>Number(a[0])-Number(b[0]));
     const lg = document.getElementById('legend');
     sorted.forEach(([num, n]) => {
       const row = document.createElement('div');
