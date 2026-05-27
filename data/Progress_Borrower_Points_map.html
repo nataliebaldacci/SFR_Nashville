@@ -84,6 +84,18 @@ const palette = {
   25:"#fde725"
 };
 
+
+function deedUrl(instr) {
+  // OwnInstr format: e.g., "QC-20210608 0076568" → 202106080076568
+  if (!instr) return null;
+  const m = String(instr).match(/[A-Z]+-(\d{8})\s+(\d+)/);
+  if (!m) return null;
+  const ymd = m[1], num = m[2].padStart(7, '0');
+  const docId = ymd + num;
+  const yyyy = ymd.slice(0,4), mmdd = ymd.slice(4);
+  return `https://davidsonportal.com/landrecords/view_image.php?key=/img/tn/davidson/${yyyy}/${mmdd}/${docId}.tif`;
+}
+
 (async ()=>{ const gj = BORROWER_GEOJSON;
     const counts = {};
     L.geoJSON(gj, {
@@ -99,6 +111,11 @@ const palette = {
         const p = feat.properties;
         const appr = p.TotlAppr ? '$' + Number(p.TotlAppr).toLocaleString() : '';
         const acq = p.AcquisitionDate ? String(p.AcquisitionDate).substr(0,10) : (p.OwnDate||'');
+        const durl = deedUrl(p.OwnInstr);
+        const deedLink = durl
+          ? `<a href="${durl}" target="_blank" rel="noopener">${p.OwnInstr} &rarr;</a>`
+          : (p.OwnInstr || '');
+        const loanLink = `<a href="Progress_Borrower_Loan_Deeds.html#y${(acq||'').slice(0,4)}" target="_blank" rel="noopener">View Progress loan deeds of trust &rarr;</a>`;
         lyr.bindPopup(`
           <table>
             <tr><td>Property</td><td><strong>${p.PropAddr||''}</strong></td></tr>
@@ -106,12 +123,14 @@ const palette = {
             <tr><td>Borrower</td><td><strong>${p.borrower_label||('Borrower '+p.borrower_num)}</strong></td></tr>
             <tr><td>Owner of record</td><td>${p.Owner||''}</td></tr>
             <tr><td>Acquired</td><td>${acq}</td></tr>
+            <tr><td>Acquisition deed</td><td>${deedLink}</td></tr>
+            <tr><td>Loan deeds of trust</td><td>${loanLink}</td></tr>
             <tr><td>Census tract</td><td>${p.Tract||p.census_tract||''}</td></tr>
             <tr><td>Year built</td><td>${p.YearBuilt||''}</td></tr>
             <tr><td>Appraised value</td><td>${appr}</td></tr>
             <tr><td>Land use</td><td>${p.LUDesc||p.LUC||''}</td></tr>
           </table>
-        `, {maxWidth: 380});
+        `, {maxWidth: 400});
       }
     }).addTo(map);
 
