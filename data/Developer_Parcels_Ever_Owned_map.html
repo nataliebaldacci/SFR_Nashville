@@ -37,6 +37,10 @@
 </div>
 <div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
+<script src="../ofm_basemap.js"></script>
 <script>
 const PALETTE = {"NVR (incl. Ryan, Fox Ridge)": "#1f77b4", "Beazer Homes (incl. Zaring)": "#ff7f0e", "PulteGroup (incl. Centex, Del Webb, John Wieland)": "#2ca02c", "D.R. Horton (incl. Regent)": "#d62728", "Ole South Properties": "#9467bd", "Meritage Homes (incl. Phillips, Citation, Hancock)": "#e377c2", "Frank Batson Homes": "#17becf", "Butler, Jerry Builders": "#bcbd22", "Yazdian Construction": "#8c8c8c", "CastleRock (Daiwa House) \u2014 Jones Co": "#393b79", "Legacy South Builders": "#5254a3", "Drees Homes": "#e6550d", "American Homes 4 Rent (AMH BTR)": "#fd8d3c", "Celebration Homes": "#31a354", "Clayton Homes (Berkshire) \u2014 Goodall": "#756bb1", "M/I Homes": "#636363", "Lennar (incl. CalAtlantic, Standard Pacific, WCI, U.S. Home)": "#969696", "Century Communities (incl. UCP, Wade Jurney)": "#cedb9c", "Radnor Homes": "#bcbddc"}; 
 
@@ -46,13 +50,13 @@ const map = L.map('map').setView([36.166, -86.784], 10);
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
 });
-const positron = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+const positron = OFM.leaflet('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
   attribution: '&copy; OpenStreetMap, &copy; CARTO', maxZoom: 19
 });
 const aerial = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
   attribution: 'Esri World Imagery', maxZoom: 19
 });
-positron.addTo(map); // CARTO Positron as default street base (clean)
+positron.addTo(map); // OpenFreeMap Positron as default street base (clean)
 
 // Davidson County boundary overlay
 fetch("Davidson_County_Boundary.geojson").then(r => r.json()).then(geo => {
@@ -141,7 +145,7 @@ fetch("Developer_Parcels_Ever_Owned.geojson").then(r => r.json()).then(geo => {
 });
 
 L.control.layers(
-  { "Street (CARTO Positron)": positron, "OpenStreetMap": osm, "Aerial (Esri)": aerial },
+  { "Street (OpenFreeMap Positron)": positron, "OpenStreetMap": osm, "Aerial (Esri)": aerial },
   null,
   { collapsed: false, position: 'topright' }
 ).addTo(map);
